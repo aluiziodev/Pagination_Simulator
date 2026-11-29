@@ -150,9 +150,20 @@ namespace pager::cli {
             output << "\nMemória física:\n";
             for (std::size_t i = 0; i < frames.size(); ++i) {
                 output << "  frame " << i << " | ";
+                //paginas dirty
                 if (frames[i]) {
-                    output  << "página " << frames[i]->page
-                            << " | R=" << frames[i]->referenced
+                    output << "página ";
+                    if (frames[i]->modified && use_color) {
+                        output << "\033[1;33m";
+                    }
+                    output << frames[i]->page;
+                    if (frames[i]->modified) {
+                        output << '*';
+                    }
+                    if (frames[i]->modified && use_color) {
+                        output << "\033[0m";
+                    }
+                    output << " | R=" << frames[i]->referenced
                             << " M=" << frames[i]->modified
                             << " freq=" << frames[i]->frequency;
                 } else {
