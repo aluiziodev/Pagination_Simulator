@@ -4,7 +4,7 @@
 
 - C++17, Makefile, biblioteca padrão e Linux.
 - Motor compartilhado, uma `struct` por política de substituição e interface de terminal separada do motor.
-- Visualização ativada por `--visual`, com comandos seguidos de Enter para avançar, voltar e executar até o fim.
+- Visualização ativada por `--visual`, com comandos de tecla única para avançar, voltar e executar até o fim.
 
 A interface obrigatória do enunciado é `./pager --algo <ALGO> --frames <N> --trace <arquivo> [--verbose]`. Os algoritmos aceitos são `fifo`, `lru`, `opt`, `clock`, `nru`, `lfu` e `mfu`. A extensão `--visual` usa os mesmos parâmetros de entrada.
 
@@ -12,7 +12,7 @@ A interface obrigatória do enunciado é `./pager --algo <ALGO> --frames <N> --t
 
 - **Frames.** Usar um vetor indexado pelo número do frame. Cada posição usa `std::optional` para distinguir uma vaga de uma página residente. A página residente guarda o ID, a ordem de carga, o último acesso, a frequência e os bits R/M.
 - **Políticas.** Usar `std::variant` e `std::visit` para despachar as sete `structs`. O motor aplica cargas e substituições e atualiza as métricas. A política escolhe a vítima e atualiza o estado específico das suas regras. O Ótimo consulta acessos futuros, o Clock controla o ponteiro e os bits R, e o NRU zera R após cada quarta referência.
-- **Comandos.** Usar `a` para avançar, `v` para voltar e `f` para executar até o fim, sempre seguidos de Enter. Exibir os comandos e limitar a navegação ao estado inicial e ao último passo.
+- **Comandos.** Usar `a` para avançar, `v` para voltar, `f` para executar até o fim e `q` para sair. Em terminal interativo, capturar a tecla sem exigir Enter. Exibir os comandos e limitar a navegação ao estado inicial e ao último passo.
 - **Histórico.** Guardar uma cópia dos frames exibidos e o resultado de cada passo à medida que a simulação progride. Navegar para um passo já registrado altera a posição de leitura no histórico. O uso de memória é proporcional a referências × frames.
 - **Modos de saída.** Tratar `--visual` e `--verbose` como exclusivos. Se ambos forem informados, rejeitar a execução com uma mensagem de uso.
 - **Validação do traço.** Aceitar IDs inteiros não negativos e tipos `R` ou `W`, com leitura como padrão. Aceitar traços sem referências com métricas zeradas e taxa de 0%. Rejeitar arquivos ilegíveis e referências malformadas, como IDs inválidos, tipos desconhecidos ou campos extras. Retornar código de saída diferente de zero e indicar a linha quando o erro estiver em uma referência.
@@ -52,7 +52,7 @@ Uma dependência indica o que precisa estar disponível para concluir e verifica
 | **D2.3** | Dev 2 | Implementar LFU e MFU. A frequência conta os acessos desde a carga e reinicia quando a página é carregada novamente. | I1 |
 | **D2.4** | Dev 2 | Integrar as sete políticas. Com todas as políticas implementadas, manter a interface do motor em `src/core/engine.hpp` e mover as definições dos métodos para `src/core/engine.cpp` antes de integrar o motor ao `pager`. Verificar que `make` compila e vincula o executável, que os empates entre vítimas elegíveis favorecem a carga mais antiga e que o estado reinicia entre execuções. | D1.3, D2.1, D2.2, D2.3 |
 | **D3.1** | Dev 3 | Implementar resumo textual e `--verbose`. Exibir uma linha por referência, usar `.` para vagas e indicar a página removida e se houve escrita em disco. | D1.3, D1.4 |
-| **D3.2** | Dev 3 | Implementar `--visual`. Exibir todos os frames, resultado do acesso e páginas que entram e saem. Guardar os frames exibidos e o resultado de cada passo. Usar `a`, `v` e `f` com Enter. Voltar e avançar novamente reproduz o mesmo estado, inclusive após executar até o fim. | D1.2, D1.3, D1.4 |
+| **D3.2** | Dev 3 | Implementar `--visual`. Exibir todos os frames, resultado do acesso e páginas que entram e saem. Guardar os frames exibidos e o resultado de cada passo. Usar `a`, `v`, `f` e `q` como teclas diretas no terminal interativo. Voltar e avançar novamente reproduz o mesmo estado, inclusive após executar até o fim. | D1.2, D1.3, D1.4 |
 | **D3.3** | Dev 3 | Preparar `silberschatz2001.trace`, `belady.trace` e `escritas.trace` conforme o enunciado. | — |
 | **I2** | Dev 1, Dev 2 e Dev 3 | Integrar primeiro com LRU e 3 frames no traço oficial. Conferir entrada, métricas, saída verbose e navegação visual. | D1.1, D1.2, D2.1, D3.1, D3.2, D3.3 |
 | **D3.4** | Dev 3, com Dev 1 e Dev 2 | Rodar os 35 cenários de referência, comparar com as tabelas do enunciado e conferir a interface com um traço adicional. Cada responsável corrige divergências da sua área. | I2, D2.4 |
@@ -65,3 +65,17 @@ Uma dependência indica o que precisa estar disponível para concluir e verifica
 - Em `belady.trace`, verificar o aumento de 9 para 10 faltas com FIFO, Clock e MFU ao passar de 3 para 4 frames, conforme a checagem de referência feita durante o planejamento.
 - Usar um traço adicional com leituras e escritas para conferir a entrada variável e a navegação. Comparar o estado do mesmo passo em `--verbose` e `--visual`, inclusive depois de voltar e avançar. Ao executar até o fim, conferir as mesmas métricas do modo padrão.
 - Conferir que traços vazios produzem métricas zeradas e que referências inválidas indicam a linha do erro. Verificar também a mensagem de uso ao combinar `--visual` com `--verbose`.
+
+## Andamento da interface (25/11/2026)
+
+As tarefas da parte de saída foram executadas na ordem D3.1, D3.2 e D3.3.
+
+| Task | Estado | Evidência |
+|---|---|---|
+| D3.1 | Concluída | `src/cli/text_output.*` gera resumo e linha verbose; `tests/cli_text_test.cpp` cobre métricas, vagas, acerto e evicção com escrita. |
+| D3.2 | Concluída | `src/cli/output.*` executa o modo visual; `tests/cli_visual_test.cpp` cobre avanço, volta, limites, execução até o fim, repetição do estado e traço vazio. |
+| D3.3 | Concluída | Os três arquivos `.trace` na raiz foram comparados com as sequências do enunciado, incluindo ordem e tipos de acesso. |
+| I2 | Pendente | A integração com as políticas reais aguarda D2.1. `src/policies/policies.hpp` ainda contém apenas declarações. |
+| D3.4 e D3.5 | Pendentes | Dependem de I2 e D2.4; os 35 cenários e o documento final serão verificados depois da integração. |
+
+Execute `sh tests/run_cli_tests.sh` para repetir os testes isolados da interface.

@@ -13,6 +13,7 @@ void Metrics::record(const StepResult& step) noexcept {
     }
 }
 
+// Calcula a taxa de faltas em porcentagem
 double Metrics::fault_rate_percent() const noexcept {
     if (references == 0) {
         return 0.0;
@@ -20,4 +21,4 @@ double Metrics::fault_rate_percent() const noexcept {
     return 100.0 * faults / references;
 }
 
-}  // namespace pager
+} 
