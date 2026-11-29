@@ -23,7 +23,7 @@ namespace pager::cli {
             Metrics metrics;
         };
 
-        // Leitura das teclas do teclado
+        // Habilita a leitura sem Enter e restaura o terminal ao sair do modo visual.
         class SingleKeyInput {
         public:
             explicit SingleKeyInput(std::istream& input) : input_(input) {
@@ -120,7 +120,6 @@ namespace pager::cli {
                 output << "Estado inicial: todos os frames estão vazios.\n";
             } else {
                 
-                //Cabeçalho do passo
 
                 const auto& result = historico[cursor].result;
                 const char* access_type = result.reference.type == AccessType::Write ? "escrita" : "leitura";
@@ -150,7 +149,6 @@ namespace pager::cli {
             output << "\nMemória física:\n";
             for (std::size_t i = 0; i < frames.size(); ++i) {
                 output << "  frame " << i << " | ";
-                //paginas dirty
                 if (frames[i]) {
                     output << "página ";
                     if (frames[i]->modified && use_color) {
@@ -225,6 +223,7 @@ namespace pager::cli {
                 const bool was_at_end = cursor == total;
 
                 while (cursor < target) {
+                    // Ao revisitar um passo, usa a cópia salva para preservar o estado do motor.
                     if (cursor == historico.size() - 1) {
                         const auto result = engine.step();
                         if (!result) {
@@ -244,7 +243,6 @@ namespace pager::cli {
 
     }  
 
-    // Função para printar o nome do alg
     std::string_view policy_name(const Policy& policy) noexcept {
         constexpr std::array<std::string_view, 7> names = { "FIFO", "LRU", "Ótimo", "Clock", "NRU", "LFU", "MFU" };
         return names[policy.index()];

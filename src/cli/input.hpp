@@ -7,7 +7,6 @@
 #include <string>
 
 namespace pager::cli {
-    //Tipos de execução do programa
     enum class OutputMode { Summary, Verbose, Visual };
 
 

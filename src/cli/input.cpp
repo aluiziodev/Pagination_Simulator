@@ -8,13 +8,12 @@
 
 namespace pager::cli {
     namespace {
-        // Funçao para pegar a string e converter pra um int
         template <typename UInt>
         bool parse_unsigned(std::string_view texto, UInt& valor) {
             const auto fim = texto.data() + texto.size();
             const auto result = std::from_chars(texto.data(), fim, valor);
 
-            // true se deu certo // false se n
+            // Exige que a conversão consuma o campo inteiro para rejeitar entradas como 3x.
             return result.ec == std::errc{} && result.ptr == fim;
         }
 
@@ -31,7 +30,6 @@ namespace pager::cli {
 
     }  
 
-    // Função que confere se os args passados são válidos
     Options parse_arguments(int argc, const char* const argv[]) {
         Options options;
         bool has_policy = false;
@@ -39,7 +37,6 @@ namespace pager::cli {
         for (int i = 1; i < argc; ++i) {
             const std::string_view flag = argv[i];
 
-            //Pega qual o modo que vamos rodar o programa
             if (flag == "--verbose" || flag == "--visual") {
                 if (options.mode != OutputMode::Summary) {
                     throw std::invalid_argument("Use --verbose ou --visual.");
@@ -52,7 +49,6 @@ namespace pager::cli {
                 throw std::invalid_argument("Argumento desconhecido: " + std::string(flag));
             }
 
-            //Caso que coloca uma opção e nao dá um valor (ex.: --trace <Nada aqui>)
             if (i + 1 == argc) {
                 throw std::invalid_argument("Valor ausente para " + std::string(flag));
             }
@@ -83,7 +79,6 @@ namespace pager::cli {
         return options;
     }
 
-    //lê o arquivo trace
     Trace read_trace(const std::string& path) {
         std::ifstream input(path);
         if (!input) {
@@ -99,7 +94,6 @@ namespace pager::cli {
             std::istringstream fields(line);
             std::string page;
 
-            // tirar os comentários e linhas vazias
             if (!(fields >> page) || page.front() == '#') {
                 continue;
             }

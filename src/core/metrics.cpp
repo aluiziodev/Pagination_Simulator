@@ -9,11 +9,11 @@ void Metrics::record(const StepResult& step) noexcept {
     }
     if (step.eviction) {
         ++evictions;
+        // Só a remoção de uma página modificada conta como escrita em disco.
         disk_writes += step.eviction->wrote_to_disk;
     }
 }
 
-// Calcula a taxa de faltas em porcentagem
 double Metrics::fault_rate_percent() const noexcept {
     if (references == 0) {
         return 0.0;

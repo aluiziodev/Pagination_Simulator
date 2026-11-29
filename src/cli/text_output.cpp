@@ -6,7 +6,6 @@
 namespace pager::cli {
     namespace {
 
-        //Conteudo dos frames (Se vazio vira .)
         std::string frame_contents(const Frames& frames) {
             std::string conteudo = "[";
 

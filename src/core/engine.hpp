@@ -17,9 +17,10 @@ public:
     const Frames& frames() const noexcept { return frames_; }
     const Metrics& metrics() const noexcept { return metrics_; }
 
-    // Ao fim do traço, este é o mapa final de páginas por índice de frame.
+    // Mantém a ordem dos frames, inclusive as posições vazias.
     std::vector<std::optional<PageId>> page_ids() const;
 
+    // Processa uma referência e retorna nullopt quando o traço termina.
     std::optional<StepResult> step();
 
 private:

@@ -31,6 +31,7 @@ std::optional<StepResult> Engine::step() {
     const bool is_write = reference.type == AccessType::Write;
     std::size_t first_free = frames_.size();
 
+    // Guarda o menor frame livre enquanto procura a página nos demais frames.
     for (std::size_t index = 0; index < frames_.size(); ++index) {
         auto& frame = frames_[index];
         if (!frame) {
@@ -41,6 +42,7 @@ std::optional<StepResult> Engine::step() {
             frame->last_access = position_;
             ++frame->frequency;
             frame->referenced = true;
+            // Uma leitura posterior preserva a modificação até a página sair da memória.
             frame->modified |= is_write;
             return finish_step(reference, index, AccessOutcome::Hit);
         }

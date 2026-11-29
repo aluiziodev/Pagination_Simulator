@@ -3,7 +3,6 @@
 
 #include "core/contracts.hpp"
 
-// serve para guardar as métricas que usamos no --visual
 namespace pager {
     struct Metrics {
         std::size_t references = 0;

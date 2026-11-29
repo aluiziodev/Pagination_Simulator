@@ -2,7 +2,7 @@
 
 namespace pager {
 
-// FIFO: vítima = página carregada há mais tempo (menor loaded_at).
+// Remove a página com a carga mais antiga.
 std::size_t Fifo::select_victim(const Frames& frames, const Trace&, std::size_t) const {
     std::size_t victim = 0;
     for (std::size_t i = 1; i < frames.size(); ++i) {
@@ -13,8 +13,7 @@ std::size_t Fifo::select_victim(const Frames& frames, const Trace&, std::size_t)
     return victim;
 }
 
-// LRU: vítima = página com acesso mais antigo (menor last_access).
-// Em empate, a carga mais antiga.
+// Remove a página cujo último acesso é o mais antigo.
 std::size_t Lru::select_victim(const Frames& frames, const Trace&, std::size_t) const {
     std::size_t victim = 0;
     for (std::size_t i = 1; i < frames.size(); ++i) {
@@ -28,9 +27,7 @@ std::size_t Lru::select_victim(const Frames& frames, const Trace&, std::size_t) 
     return victim;
 }
 
-// Ótimo: vítima = página cujo próximo acesso está mais distante.
-// Página sem acesso futuro conta como "infinito" (trace.size()).
-// Em empate (várias sem acesso futuro), a carga mais antiga.
+// Prioriza a página de uso futuro mais distante. Em empate, sai a de carga mais antiga.
 std::size_t Opt::select_victim(const Frames& frames, const Trace& trace,
                                std::size_t position) const {
     std::size_t victim = 0;
@@ -58,9 +55,7 @@ std::size_t Opt::select_victim(const Frames& frames, const Trace& trace,
     return victim;
 }
 
-// Clock: lista circular com ponteiro (hand_). R=1 ganha segunda chance
-// (zera R e avança); R=0 é a vítima. O ponteiro só anda em evicções
-// e termina logo após a vítima.
+// A varredura dá segunda chance às páginas com R ligado e deixa o ponteiro após a vítima.
 std::size_t Clock::select_victim(Frames& frames, const Trace&, std::size_t) {
     while (true) {
         auto& page = *frames[hand_];
@@ -75,7 +70,7 @@ std::size_t Clock::select_victim(Frames& frames, const Trace&, std::size_t) {
     }
 }
 
-// NRU: classe = 2*R + M. Vítima = menor classe; empate = carga mais antiga.
+// A menor classe tem prioridade. Dentro da classe, sai a página de carga mais antiga.
 std::size_t Nru::select_victim(const Frames& frames, const Trace&, std::size_t) const {
     std::size_t victim = 0;
     int victim_class = 2 * frames[0]->referenced + frames[0]->modified;
@@ -92,8 +87,7 @@ std::size_t Nru::select_victim(const Frames& frames, const Trace&, std::size_t) 
     return victim;
 }
 
-// NRU: zera R de todas as páginas ao fim de cada 4ª referência.
-// position é 0-based: as referências 4, 8, 12... têm position 3, 7, 11...
+// A limpeza de R ocorre após cada quarta referência. A posição do traço começa em zero.
 void Nru::after_access(Frames& frames, std::size_t position) const {
     if ((position + 1) % 4 != 0) {
         return;
@@ -105,7 +99,7 @@ void Nru::after_access(Frames& frames, std::size_t position) const {
     }
 }
 
-// LFU: vítima = menor frequência; empate = carga mais antiga.
+// Remove a página com menos acessos desde a carga.
 std::size_t Lfu::select_victim(const Frames& frames, const Trace&, std::size_t) const {
     std::size_t victim = 0;
     for (std::size_t i = 1; i < frames.size(); ++i) {
@@ -119,7 +113,7 @@ std::size_t Lfu::select_victim(const Frames& frames, const Trace&, std::size_t) 
     return victim;
 }
 
-// MFU: vítima = maior frequência; empate = carga mais antiga.
+// Remove a página com mais acessos desde a carga.
 std::size_t Mfu::select_victim(const Frames& frames, const Trace&, std::size_t) const {
     std::size_t victim = 0;
     for (std::size_t i = 1; i < frames.size(); ++i) {
