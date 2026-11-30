@@ -248,7 +248,7 @@ namespace pager::cli {
         return names[policy.index()];
     }
 
-
+    //Roda o programa de acordo com o tipo desejado
     void run_output(Engine& engine, std::size_t total_references, OutputMode mode, std::string_view algorithm, std::istream& input, std::ostream& output) {
         
         if (mode == OutputMode::Visual) {
