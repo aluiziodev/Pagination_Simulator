@@ -86,3 +86,7 @@ Comandos: a=avançar, v=voltar, f=executar até o fim, q=sair (teclas diretas)
 E como descrito, é possivel navegar entre os passos utilizando as teclas
 
 Algoritmos disponíveis: `fifo`, `lru`, `opt`, `clock`, `nru`, `lfu` e `mfu`. Outros traços disponíveis: `trace/belady.trace` e `trace/escritas.trace`.
+
+## Extensão de huge pages
+
+O modelo, as métricas e as tasks propostas estão em [docs/especificacao-paginas-huge-pages.md](docs/especificacao-paginas-huge-pages.md).
