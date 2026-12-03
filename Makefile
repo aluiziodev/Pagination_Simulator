@@ -1,21 +1,21 @@
 .DEFAULT_GOAL := all
 
-CPPFLAGS += -Isrc
-CXXFLAGS += -std=c++17 -Wall -Wextra -Wpedantic
+CPPFLAGS += -Isrc -D_POSIX_C_SOURCE=200809L
+CFLAGS += -std=c17 -Wall -Wextra -Wpedantic
 
-sources := $(shell find src -type f -name '*.cpp')
-objects := $(patsubst src/%.cpp,build/%.o,$(sources))
+sources := $(shell find src -type f -name '*.c')
+objects := $(patsubst src/%.c,build/c/%.o,$(sources))
 dependencies := $(objects:.o=.d)
 
 .PHONY: all clean
 all: pager
 
 pager: $(objects)
-	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-build/%.o: src/%.cpp
+build/c/%.o: src/%.c
 	@mkdir -p $(@D)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 clean:
 	$(RM) pager $(objects) $(dependencies)

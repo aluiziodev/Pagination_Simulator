@@ -1,6 +1,6 @@
 # Pagination_Simulator
 
-O projeto foi construido para ser executado em máquinas Linux
+O simulador é implementado em C17 para Linux. Para compilar, é necessário um compilador C e o GNU Make.
 
 ## Compilar
 
