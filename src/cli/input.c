@@ -25,10 +25,15 @@ static bool error(const char *message, const char *value) {
 // Função para analisar os argumentos da linha de comando e preencher a estrutura Options com as opções de execução do simulador.
 bool parse(int argc, char **argv, Options *o) {
     const char *const keys[] = {"fifo","lru","opt","clock","nru","lfu","mfu"};
-    bool selected = false;
+    bool selected = false, compare = false;
 
     for (int i = 1; i < argc; i++) {
         const char *flag = argv[i];
+        if (!strcmp(flag, "--compare")) {
+            if (compare) return error("Argumento repetido: ", flag);
+            compare = true;
+            continue;
+        }
 
         // Verifica se o argumento é --verbose ou --visual e define o modo de saída correspondente.
         if (!strcmp(flag, "--verbose") || !strcmp(flag, "--visual")) {
@@ -37,12 +42,20 @@ bool parse(int argc, char **argv, Options *o) {
             continue;
         }
 
-        if (strcmp(flag,"--algo") && strcmp(flag,"--frames") && strcmp(flag,"--trace"))
+        if (strcmp(flag,"--algo") && strcmp(flag,"--frames") && strcmp(flag,"--trace") &&
+            strcmp(flag,"--repetitions"))
             return error("Argumento desconhecido: ", flag);
 
         if (++i == argc) return error("Valor ausente para ", flag);
 
         const char *value = argv[i];
+        if (!strcmp(flag, "--repetitions") && !o->repetitions) {
+            uintmax_t n;
+            if (!number(value, PTRDIFF_MAX / sizeof(double), &n) || !n)
+                return error("--repetitions exige uma quantidade positiva de amostras.", "");
+            o->repetitions = n;
+            continue;
+        }
 
         // Verifica se o argumento é --algo e se uma política já foi selecionada. 
         // Se não, procura a política correspondente na lista de chaves.
@@ -68,6 +81,9 @@ bool parse(int argc, char **argv, Options *o) {
         } 
         else return error("Argumento repetido: ", flag);
     }
+    if (!compare && o->repetitions) return error("--repetitions requer --compare.", "");
+    if (compare && o->mode != SUMMARY) return error("--compare requer execução em lote.", "");
+    if (compare && !o->repetitions) o->repetitions = 7;
     return (selected && o->frames && o->path) || error("--algo, --frames e --trace são obrigatórios.", "");
 }
 

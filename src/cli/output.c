@@ -19,7 +19,7 @@ static void pages(const Engine *e) {
     }
 }
 
-static void summary(const Engine *e) {
+void print_summary(const Engine *e) {
     printf("Algoritmo: %s\nFrames: %zu\nReferências: %zu\nFaltas de página: %zu\n"
            "Taxa de faltas: %.2f%%\nEvicções: %zu\nEscritas em disco: %zu\n"
            "Conjunto residente final:\nframe_ids:", policy_names[e->options->policy],
@@ -91,7 +91,7 @@ static void visual(Engine *e) {
     Step step = {0};
     if (!total) {
         puts("=== Resultado final ===");
-        summary(e);
+        print_summary(e);
     }
     for (;;) {
         screen(e, step, isatty(STDOUT_FILENO));
@@ -121,7 +121,7 @@ static void visual(Engine *e) {
         while (e->position < target) step = advance(e);
         if (finishing) {
             puts("\n=== Resultado final ===");
-            summary(e);
+            print_summary(e);
         }
     }
     free(line);
@@ -137,5 +137,5 @@ void run(Engine *e) {
         Step step = advance(e);
         if (e->options->mode == VERBOSE) verbose(e, step);
     }
-    summary(e);
+    print_summary(e);
 }

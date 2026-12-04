@@ -3,6 +3,8 @@
 
 #include "bench/memory.h"
 
+// Estrutura que representa o mapeamento de uma região de memória, 
+// incluindo informações sobre páginas enormes e swap.
 typedef struct {
     bool known;
     size_t huge_bytes, swap_bytes;

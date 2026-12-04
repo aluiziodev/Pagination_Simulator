@@ -26,4 +26,4 @@ clean:
 .PHONY: test
 test: pager
 	sh tests/run_cli_tests.sh
-	python3 tests/run_benchmark_tests.py
+	python3 tests/run_simulation_tests.py

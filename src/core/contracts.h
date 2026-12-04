@@ -22,6 +22,7 @@ Reference;
 typedef struct {
     Reference *trace;
     size_t count, capacity, frames;
+    size_t repetitions; // Zero na simulação comum, positivo na comparação com THP. 
     Policy policy;
     Mode mode;
     const char *path;

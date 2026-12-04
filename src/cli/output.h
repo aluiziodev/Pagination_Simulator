@@ -4,5 +4,6 @@
 #include "core/engine.h"
 
 void run(Engine *engine);
+void print_summary(const Engine *engine);
 
 #endif

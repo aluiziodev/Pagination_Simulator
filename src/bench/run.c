@@ -1,62 +1,96 @@
+#include "bench/bench.h"
 #include "bench/mapping.h"
-#include "bench/visual.h"
-#include "bench/tlb.h"
-#include <inttypes.h>
+#include "cli/output.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include <string.h>
-#include <sys/utsname.h>
 
+// Estrutura que representa uma medição de desempenho do simulador,
+// incluindo informações sobre a região de memória, tempo de execução e resultados do simulador.
 typedef struct {
     bool huge;
     Region region;
     Mapping before, after;
     double setup_ns, median_ns, *samples;
-    uint64_t checksum;
+    Options simulation;
+    Engine engine;
 } Measurement;
 
+// Função auxiliar para obter o timestamp atual em nanosegundos.
 static bool timestamp(struct timespec *t) {
     if (clock_gettime(CLOCK_MONOTONIC, t) == 0) return true;
     perror("clock_gettime");
     return false;
 }
 
+// Função auxiliar para calcular o tempo decorrido em nanosegundos entre dois timestamps.
 static double elapsed_ns(struct timespec start, struct timespec end) {
     return (end.tv_sec - start.tv_sec) * 1e9 + (end.tv_nsec - start.tv_nsec);
 }
 
-static bool prepare(Measurement *m, const BenchOptions *o, const Workload *work) {
-    m->samples = calloc(o->repetitions, sizeof(*m->samples));
+// Cada passagem do simulador parte de frames vazios, inclusive após o aquecimento. 
+static bool run_pass(Measurement *m, double *sample_ns) {
+    memset(m->engine.memory, 0, m->simulation.frames * sizeof(Frame));
+    m->engine = (Engine){.options = &m->simulation, .memory = m->engine.memory};
+    struct timespec start, end;
+    if (sample_ns && !timestamp(&start)) return false;
+    while (m->engine.position < m->simulation.count) advance(&m->engine);
+    if (sample_ns) {
+        if (!timestamp(&end)) return false;
+        *sample_ns = elapsed_ns(start, end);
+    }
+    return true;
+}
+
+// Prepara a medição, alocando amostras e criando a região de memória,
+static bool prepare(Measurement *m, const Options *sim, size_t size) {
+    m->samples = calloc(sim->repetitions, sizeof(*m->samples));
     if (!m->samples) { perror("Amostras"); return false; }
     struct timespec start, end;
-    if (!timestamp(&start) || !region_create(&m->region, o, m->huge) || !timestamp(&end)) return false;
+    if (!timestamp(&start) || !region_create(&m->region, size, m->huge)) return false;
+
+    // O primeiro toque preenche a região com os frames e o traço do simulador. 
+    Frame *frames = (Frame *)m->region.data;
+    memset(frames, 0, sim->frames * sizeof(Frame));
+    m->simulation = *sim;
+    m->simulation.trace = (Reference *)(frames + sim->frames);
+    m->simulation.capacity = sim->count;
+    if (sim->count) memcpy(m->simulation.trace, sim->trace, sim->count * sizeof(Reference));
+    m->engine = (Engine){.options = &m->simulation, .memory = frames};
+
+    if (!timestamp(&end)) return false;
     m->setup_ns = elapsed_ns(start, end);
     m->before = region_inspect(&m->region);
-    workload_run(work, m->region.data);
+    return run_pass(m, NULL);
+}
+
+// Compara duas simulações do simulador, verificando se os resultados são idênticos.
+static bool same_simulation(const Engine *a, const Engine *b) {
+    if (a->position != b->position || a->faults != b->faults || a->evictions != b->evictions ||
+        a->writes != b->writes || a->hand != b->hand) return false;
+    for (size_t i = 0; i < a->options->frames; i++) {
+        const Frame *x = &a->memory[i], *y = &b->memory[i];
+        if (x->page != y->page || x->loaded != y->loaded || x->last != y->last ||
+            x->frequency != y->frequency || x->referenced != y->referenced || x->dirty != y->dirty)
+            return false;
+    }
     return true;
 }
 
-static bool sample(Measurement *m, const Workload *work, size_t i) {
-    struct timespec start, end;
-    if (!timestamp(&start)) return false;
-    uint64_t sum = workload_run(work, m->region.data);
-    if (!timestamp(&end)) return false;
-    m->samples[i] = elapsed_ns(start, end);
-    m->checksum = m->checksum * UINT64_C(31) + sum;
-    return true;
-}
-
+// Função auxiliar para comparar dois valores de tempo em nanosegundos, usada para ordenação.
 static int compare_ns(const void *a, const void *b) {
     double x = *(const double *)a, y = *(const double *)b;
     return (x > y) - (x < y);
 }
 
+// Verifica se a medição foi confirmada, ou seja, se o mapeamento da região de memória é válido antes e depois da execução do simulador.
 static bool confirmed(const Measurement *m) {
     return mapping_valid(m->before, m->huge, m->region.advised) &&
            mapping_valid(m->after, m->huge, m->region.advised);
 }
 
+// Imprime informações sobre o mapeamento da região de memória, incluindo se as páginas enormes foram confirmadas e a quantidade de bytes usados.
 static void print_mapping(const char *when, Mapping info) {
     if (info.known)
         printf("Huge Pages confirmadas (%s): %zu bytes | swap: %zu bytes\n",
@@ -74,63 +108,44 @@ static void report(Measurement *m, size_t n) {
     if (!confirmed(m))
         puts("Aviso: modo solicitado sem confirmação ou com swap. Medição inválida para comparação.");
     printf("Preparação e first-touch: %.0f ns\nLoop (mediana): %.1f ns\n"
-           "Loop (mínimo / máximo): %.0f / %.0f ns\nChecksum: %" PRIu64 "\n",
-           m->setup_ns, m->median_ns, m->samples[0], m->samples[n - 1], m->checksum);
+           "Loop (mínimo / máximo): %.0f / %.0f ns\n",
+           m->setup_ns, m->median_ns, m->samples[0], m->samples[n - 1]);
+    print_summary(&m->engine);
 }
 
-static void machine_info(void) {
-    struct utsname u;
-    if (uname(&u) == 0) printf("Máquina: %s (%s)\nKernel: %s %s\n", u.nodename, u.machine, u.sysname, u.release);
-    FILE *cpu = fopen("/proc/cpuinfo", "r");
-    char *line = NULL;
-    size_t cap = 0;
-    const char *model = "indisponível";
-    while (cpu && getline(&line, &cap, cpu) >= 0) {
-        char *colon = strchr(line, ':');
-        if (!colon) continue;
-        size_t key_length = (size_t)(colon - line);
-        while (key_length && (line[key_length - 1] == ' ' || line[key_length - 1] == '\t')) key_length--;
-        line[key_length] = '\0';
-        if (!strcmp(line, "model name") || !strcmp(line, "Hardware") || !strcmp(line, "cpu")) {
-            char *value = colon + 1 + strspn(colon + 1, " \t");
-            value[strcspn(value, "\r\n")] = '\0';
-            model = value;
-            break;
-        }
+// Compara duas simulações do simulador, executando o benchmark com e sem páginas enormes (THP) e verificando se os resultados são idênticos.
+int compare_simulation(const Options *sim) {
+    if (sim->frames > PTRDIFF_MAX / sizeof(Frame) ||
+        sim->count > (PTRDIFF_MAX - sim->frames * sizeof(Frame)) / sizeof(Reference)) {
+        fputs("O traço e os frames excedem o limite de endereçamento.\n", stderr);
+        return 1;
     }
-    printf("CPU: %s\n", model);
-    free(line);
-    if (cpu) fclose(cpu);
-}
+    size_t size = sim->frames * sizeof(Frame) + sim->count * sizeof(Reference);
+    printf("Simulação de paginação\n"
+           "Região de frames e referências: %zu bytes\nRepetições por modo: %zu\n",
+           size, sim->repetitions);
 
-int benchmark(const BenchOptions *o) {
-    Workload work = workload_plan(o);
-    if (o->visual && !bench_preview(o, &work)) return 0;
-    machine_info();
-    printf("Workload: %s\nBuffer: %zu bytes\nOperações por repetição: %zu\n"
-           "Semente: %" PRIu64 "\nRepetições: %zu\nPágina normal: %zu bytes | Alinhamento huge: %zu bytes\n",
-           pattern_names[o->pattern], o->size, work.count, o->seed, o->repetitions, o->page_size, o->huge_size);
-    Measurement modes[2] = {{.huge = o->huge}, {.huge = true}};
-    size_t count = o->compare ? 2 : 1;
-    bool ok = true;
-    for (size_t j = 0; ok && j < count; j++) ok = prepare(&modes[j], o, &work);
-    for (size_t i = 0; ok && i < o->repetitions; i++) {
-        size_t first = i % count;
-        ok = sample(&modes[first], &work, i);
-        if (ok && o->compare) ok = sample(&modes[1 - first], &work, i);
+    Measurement modes[2] = {{.huge = false}, {.huge = true}};
+    Measurement *normal = &modes[0], *huge = &modes[1];
+    bool ok = prepare(normal, sim, size) && prepare(huge, sim, size);
+    for (size_t i = 0; ok && i < sim->repetitions; i++) {
+        Measurement *first = &modes[i % 2], *second = &modes[1 - i % 2];
+        ok = run_pass(first, &first->samples[i]) && run_pass(second, &second->samples[i]);
+        if (ok && !same_simulation(&normal->engine, &huge->engine)) {
+            fprintf(stderr, "Resultados divergentes na repetição %zu.\n", i + 1);
+            ok = false;
+        }
     }
     if (ok) {
-        for (size_t j = 0; j < count; j++) report(&modes[j], o->repetitions);
-        if (o->compare) {
-            if (confirmed(&modes[0]) && confirmed(&modes[1]) &&
-                modes[0].checksum == modes[1].checksum && modes[0].median_ns > 0)
-                printf("Ganho percentual (normal vs. huge): %+.2f%%\n",
-                       100 * (modes[0].median_ns - modes[1].median_ns) / modes[0].median_ns);
-            else puts("Comparação indisponível para este par de medições.");
-        }
+        report(normal, sim->repetitions);
+        report(huge, sim->repetitions);
+        puts("Resultados do simulador idênticos nas duas configurações.");
+        if (sim->count && normal->median_ns > 0 && confirmed(normal) && confirmed(huge))
+            printf("Ganho percentual (normal vs. huge): %+.2f%%\n",
+                   100 * (normal->median_ns - huge->median_ns) / normal->median_ns);
+        else puts("Comparação indisponível para este par de medições.");
     }
-    for (size_t j = 0; j < count; j++) {
-        if (ok && o->tlb) report_tlb(&work, modes[j].region.data, modes[j].huge);
+    for (size_t j = 0; j < 2; j++) {
         region_release(&modes[j].region);
         free(modes[j].samples);
     }
