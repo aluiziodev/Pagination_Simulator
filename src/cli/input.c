@@ -7,6 +7,7 @@
 
 const char *const policy_names[] = {"FIFO","LRU","Ótimo","Clock","NRU","LFU","MFU"};
 
+// Função auxiliar para verificar se uma string representa um número inteiro válido dentro de um limite.
 static bool number(const char *s, uintmax_t limit, uintmax_t *out) {
     if (*s < '0' || *s > '9') return false;
     char *end;
@@ -15,60 +16,85 @@ static bool number(const char *s, uintmax_t limit, uintmax_t *out) {
     return !errno && !*end && *out <= limit;
 }
 
+// Função auxiliar para exibir mensagens de erro formatadas.
 static bool error(const char *message, const char *value) {
     fprintf(stderr, "\n%s%s\n", message, value);
     return false;
 }
 
+// Função para analisar os argumentos da linha de comando e preencher a estrutura Options com as opções de execução do simulador.
 bool parse(int argc, char **argv, Options *o) {
     const char *const keys[] = {"fifo","lru","opt","clock","nru","lfu","mfu"};
     bool selected = false;
+
     for (int i = 1; i < argc; i++) {
         const char *flag = argv[i];
+
+        // Verifica se o argumento é --verbose ou --visual e define o modo de saída correspondente.
         if (!strcmp(flag, "--verbose") || !strcmp(flag, "--visual")) {
             if (o->mode != SUMMARY) return error("Use --verbose ou --visual.", "");
             o->mode = !strcmp(flag, "--visual") ? VISUAL : VERBOSE;
             continue;
         }
+
         if (strcmp(flag,"--algo") && strcmp(flag,"--frames") && strcmp(flag,"--trace"))
             return error("Argumento desconhecido: ", flag);
+
         if (++i == argc) return error("Valor ausente para ", flag);
+
         const char *value = argv[i];
+
+        // Verifica se o argumento é --algo e se uma política já foi selecionada. 
+        // Se não, procura a política correspondente na lista de chaves.
         if (!strcmp(flag,"--algo") && !selected) {
             size_t p = 0;
+
             while (p < sizeof(keys)/sizeof(*keys) && strcmp(keys[p], value)) p++;
+
             if (p == sizeof(keys)/sizeof(*keys)) return error("Algoritmo inválido: ", value);
+
             o->policy = (Policy)p;
             selected = true;
-        } else if (!strcmp(flag,"--frames") && !o->frames) {
+
+        } 
+        else if (!strcmp(flag,"--frames") && !o->frames) {
             uintmax_t n;
             if (!number(value, SIZE_MAX, &n) || !n) return error("--frames deve ser um inteiro maior ou igual a 1.", "");
             o->frames = n;
-        } else if (!strcmp(flag,"--trace") && !o->path) {
+        } 
+        else if (!strcmp(flag,"--trace") && !o->path) {
             if (!*value) return error("--trace exige um caminho de arquivo.", "");
             o->path = value;
-        } else return error("Argumento repetido: ", flag);
+        } 
+        else return error("Argumento repetido: ", flag);
     }
     return (selected && o->frames && o->path) || error("--algo, --frames e --trace são obrigatórios.", "");
 }
 
+// Função para ler o arquivo de traço especificado em Options e preencher a 
+// estrutura Options com as referências de página.
 bool read_trace(Options *o) {
     FILE *file = fopen(o->path, "r");
+
     if (!file) {
         fprintf(stderr, "Não foi possível abrir o traço: %s\n", o->path);
         return false;
     }
+
     char *line = NULL;
     size_t size = 0, lineno = 0;
     const char *ws = " \t\r\n\v\f";
     bool ok = true;
     ssize_t length;
+
     while ((length = getline(&line, &size, file)) >= 0) {
         lineno++;
         bool embedded_null = memchr(line, 0, length) != NULL;
         char *page = strtok(line, ws);
+
         if (page && *page == '#') continue;
         if (!page && !embedded_null) continue;
+
         char *access = strtok(NULL, ws);
         uintmax_t id;
         if (embedded_null || !number(page, UINT64_MAX, &id) ||

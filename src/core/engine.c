@@ -1,5 +1,7 @@
 #include "core/engine.h"
 
+// Função auxiliar que calcula a prioridade de um frame 
+// com base na política de substituição de páginas selecionada.
 static size_t priority(const Engine *e, const Frame *f) {
     const Options *o = e->options;
     switch (o->policy) {
@@ -15,6 +17,7 @@ static size_t priority(const Engine *e, const Frame *f) {
     }
 }
 
+// Função auxiliar que seleciona um frame para substituição com base na política de substituição de páginas.
 static size_t victim(Engine *e) {
     size_t n = e->options->frames;
     if (e->options->policy == CLOCK) {
@@ -37,23 +40,34 @@ static size_t victim(Engine *e) {
     return best;
 }
 
+// Função que avança o simulador de memória virtual em um passo, 
+// processando a referência de página atual e atualizando o estado do simulador.
 Step advance(Engine *e) {
     Reference ref = e->options->trace[e->position];
     size_t i = 0, n = e->options->frames;
+
     while (i < n && e->memory[i].frequency && e->memory[i].page != ref.page) i++;
+
     Step step = {0};
+
+    // Se a página não está na memória, seleciona um frame para substituição.
     if (i == n) {
         i = victim(e);
         step.removed = e->memory[i];
         e->evictions++;
         e->writes += step.removed.dirty;
-    } else step.hit = e->memory[i].frequency != 0;
+    } 
+    // Caso contrário, verifica se houve um acerto de página.
+    else step.hit = e->memory[i].frequency != 0;
+
     step.frame = i;
     Frame *f = &e->memory[i];
+
     if (!step.hit) {
         *f = (Frame){.page = ref.page, .loaded = e->position};
         e->faults++;
     }
+
     f->last = e->position++;
     f->frequency++;
     f->referenced = true;

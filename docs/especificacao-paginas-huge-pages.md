@@ -121,6 +121,23 @@ Se `--huge` foi solicitado, mas nenhuma Huge Page foi confirmada, imprimir aviso
 | **B8 — Verificação do experimento** | Repetir e validar os cenários de benchmark e visualização. | Mesmo seed reproduz operações; os dois modos executam igual número de operações; visual e não visual levam à mesma carga medida; execução sem huge confirmado é sinalizada. | B1–B7 |
 | **B9 — Evidência opcional de TLB** | Coletar misses de TLB via ferramenta disponível no ambiente. | Ferramenta e contador são registrados; a ausência de permissão/suporte não impede o benchmark nem invalida os tempos. | B7 |
 
+## Execução de referência
+
+O benchmark usa mapeamentos anônimos com `madvise`. A página normal segue o tamanho informado pelo Linux. Se fornecido, `--page-size` deve coincidir com esse valor. O alinhamento e os intervalos lógicos de Huge Page usam 2 MiB por padrão e podem ser ajustados com `--huge-page-size`. O kernel decide a cobertura física. O relatório consulta `AnonHugePages` e `Swap` em `/proc/self/smaps` apenas para a região do buffer, após o primeiro toque e após as repetições. A comparação exige cobertura huge positiva nas duas consultas do modo huge, zero no normal e ausência de swap em ambos.
+
+```sh
+./pager --benchmark --compare --workload pagina --size 32MiB --repetitions 11 --tlb
+```
+
+Em um AMD Ryzen 5 7535HS, x86_64, Linux 5.15.0-91-generic, cada passagem fez 8.192 operações com semente 1 e página normal de 4 KiB. Os dois modos produziram o mesmo checksum e registraram zero bytes em swap.
+
+| Modo | THP confirmada no início e no fim | Preparação | Loop mediano | Mínimo–máximo |
+|---|---:|---:|---:|---:|
+| Normal | 0 bytes | 8.778.846 ns | 133.508 ns | 121.156–165.147 ns |
+| Huge | 33.554.432 bytes | 3.276.023 ns | 122.027 ns | 110.426–158.234 ns |
+
+Nessa execução, o tempo mediano do loop caiu 8,60%. A tentativa de coletar `dTLB-load-misses:u` via `perf_event_open` retornou permissão negada nos dois modos. A coleta opcional ocorre após todas as repetições cronometradas.
+
 ## Limites e decisões a confirmar
 
 - O enunciado não define tamanho da Huge Page, workload, tamanho do buffer, número de repetições ou forma de habilitar huge pages; registrar os valores escolhidos e confirmar com o professor quando possível.

@@ -89,4 +89,21 @@ Algoritmos disponíveis: `fifo`, `lru`, `opt`, `clock`, `nru`, `lfu` e `mfu`. Ou
 
 ## Extensão de huge pages
 
-O modelo, as métricas e as tasks propostas estão em [docs/especificacao-paginas-huge-pages.md](docs/especificacao-paginas-huge-pages.md).
+O benchmark acessa memória real no Linux. Para comparar páginas normais e Transparent Huge Pages (THP) na mesma execução, rode o comando abaixo.
+
+```sh
+./pager --benchmark --compare --workload pagina --size 32MiB --repetitions 11
+```
+
+`--benchmark` sozinho usa páginas normais, workload `sequencial`, buffer de 32 MiB, sete repetições e semente 1. Use `--huge` para medir apenas o modo THP. A comparação mantém dois buffers do tamanho escolhido em RAM e alterna qual modo executa primeiro a cada repetição.
+
+| Workload | Acessos por passagem |
+|---|---|
+| `sequencial` | Visita cada byte em ordem. |
+| `pagina` | Visita o primeiro byte de cada página normal. |
+| `localizado` | Repete os acessos em uma janela de até uma página normal. |
+| `esparso` | Visita um byte por quarto do tamanho huge configurado, em posição determinada por `--seed`. |
+
+Para inspecionar os offsets, acrescente `--visual`. Digite um comando e pressione Enter. Use `a` e `v` para navegar, `f` para começar a medição do início e `q` para sair. Para coletar misses de leitura da TLB em uma passagem adicional, use `--tlb`.
+
+O relatório informa o tempo de preparação, a mediana e os extremos do loop, e os bytes de THP confirmados pelo kernel. O percentual aparece quando as duas medições são válidas. Execute `make test` para rodar os testes do simulador e do benchmark (requer Python 3). Os critérios e um resultado de referência estão na [especificação de Huge Pages](docs/especificacao-paginas-huge-pages.md#execução-de-referência).
